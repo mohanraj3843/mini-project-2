@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Pass | Secure Vault</title>
+    <style>
+        :root {
+            --primary: #00f2fe;
+            --secondary: #4facfe;
+            --bg: #0f172a;
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --text: #f8fafc;
+        }
+
+        * { box-sizing: border-box; font-family: 'Inter', 'Segoe UI', sans-serif; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        /* Animated Background */
+        #canvas-bg {
+            position: fixed;
+            top: 0; left: 0; z-index: -1;
+        }
+
+        .glass-container {
+            background: var(--card-bg);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            width: 450px;
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { font-weight: 800; margin-bottom: 5px; background: linear-gradient(to right, #00f2fe, #4facfe); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        p.subtitle { color: #94a3b8; font-size: 0.9rem; margin-bottom: 30px; }
+
+        .input-group { margin-bottom: 20px; text-align: left; }
+        label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            color: white;
+            border-radius: 12px;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        input:focus { border-color: var(--primary); box-shadow: 0 0 10px rgba(0, 242, 254, 0.2); }
+
+        /* Modern Checkboxes */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .check-item:hover { background: rgba(255, 255, 255, 0.08); }
+
+        .check-item input { margin-right: 10px; accent-color: var(--primary); }
+
+        /* Password Output Area */
+        .output-area {
+            position: relative;
+            background: #000;
+            padding: 20px;
+            border-radius: 15px;
+            margin: 25px 0 10px;
+            border: 1px solid var(--primary);
+        }
+
+        #password-display {
+            background: transparent;
+            border: none;
+            color: var(--primary);
+            font-family: 'Courier New', monospace;
+            font-size: 1.4rem;
+            width: 85%;
+            font-weight: bold;
+        }
+
+        .action-btns {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            gap: 5px;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            padding: 5px;
+            transition: 0.3s;
+        }
+
+        .icon-btn:hover { color: white; transform: scale(1.1); }
+
+        /* Strength Meter */
+        .strength-meter {
+            height: 4px;
+            width: 100%;
+            background: #334155;
+            border-radius: 2px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        #strength-bar {
+            height: 100%;
+            width: 0%;
+            transition: 0.5s ease-in-out;
+            background: #ef4444;
+        }
+
+        .gen-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 12px;
+            color: #0f172a;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 15px rgba(0, 242, 254, 0.3);
+        }
+
+        .gen-btn:active { transform: scale(0.98); }
+
+        /* Vault List */
+        .vault-section {
+            margin-top: 30px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 20px;
+        }
+
+        .saved-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255,255,255,0.05);
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+        }
+
+        .delete-btn { color: #f87171; cursor: pointer; border: none; background: none; }
+    </style>
+</head>
+<body>
+
+<canvas id="canvas-bg"></canvas>
+
+<div class="glass-container">
+    <h1>Nexus Pass</h1>
+    <p class="subtitle">Military-grade encryption assistant</p>
+
+    <div class="input-group">
+        <label>Identity / Account</label>
+        <input type="text" id="accName" placeholder="e.g. Mainframe Access">
+    </div>
+
+    <div class="input-group">
+        <label>Complexity: <span id="lenVal">16</span></label>
+        <input type="range" id="length" min="8" max="50" value="16" style="width:100%; accent-color: var(--primary);">
+    </div>
+
+    <div class="options-grid">
+        <label class="check-item"><input type="checkbox" id="upper" checked> ABC</label>
+        <label class="check-item"><input type="checkbox" id="lower" checked> abc</label>
+        <label class="check-item"><input type="checkbox" id="number" checked> 123</label>
+        <label class="check-item"><input type="checkbox" id="symbol" checked> !@#</label>
+    </div>
+
+    <button class="gen-btn" onclick="generate()">Initialize Protocol</button>
+
+    <div class="output-area">
+        <input type="text" id="password-display" readonly placeholder="••••••••">
+        <div class="action-btns">
+            <button class="icon-btn" onclick="copy()">📋</button>
+            <button class="icon-btn" onclick="save()">💾</button>
+        </div>
+    </div>
+
+    <div class="strength-meter">
+        <div id="strength-bar"></div>
+    </div>
+    <div id="strength-text" style="font-size: 0.7rem; text-align: right; margin-top: -15px; color: #94a3b8;">SECURE</div>
+
+    <div class="vault-section">
+        <label>Secure Vault Storage</label>
+        <div id="vault-list"></div>
+    </div>
+</div>
+
+<script>
+    // --- Interactive Background ---
+    const canvas = document.getElementById('canvas-bg');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function initCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+
+    class Particle {
+        constructor() {
+            this.x = Math.random() * canvas.width;
+            this.y = Math.random() * canvas.height;
+            this.size = Math.random() * 2;
+            this.speedX = Math.random() * 1 - 0.5;
+            this.speedY = Math.random() * 1 - 0.5;
+        }
+        update() {
+            this.x += this.speedX;
+            this.y += this.speedY;
+            if (this.x > canvas.width) this.x = 0;
+            if (this.x < 0) this.x = canvas.width;
+            if (this.y > canvas.height) this.y = 0;
+            if (this.y < 0) this.y = canvas.height;
+        }
+        draw() {
+            ctx.fillStyle = 'rgba(79, 172, 254, 0.3)';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => { p.update(); p.draw(); });
+        requestAnimationFrame(animate);
+    }
+
+    initCanvas();
+    for(let i=0; i<100; i++) particles.push(new Particle());
+    animate();
+    window.addEventListener('resize', initCanvas);
+
+    // --- Password Logic ---
+    const lenInput = document.getElementById('length');
+    const lenLabel = document.getElementById('lenVal');
+    lenInput.oninput = () => lenLabel.innerText = lenInput.value;
+
+    function generate() {
+        const length = lenInput.value;
+        const config = {
+            upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+            lower: "abcdefghijklmnopqrstuvwxyz",
+            number: "0123456789",
+            symbol: "!@#$%^&*()_+-=[]{}|;:,.<>?"
+        };
+
+        let charPool = "";
+        let password = [];
+
+        // Ensure at least one of each selected type is present
+        if(document.getElementById('upper').checked) {
+            charPool += config.upper;
+            password.push(config.upper[Math.floor(Math.random() * config.upper.length)]);
+        }
+        if(document.getElementById('lower').checked) {
+            charPool += config.lower;
+            password.push(config.lower[Math.floor(Math.random() * config.lower.length)]);
+        }
+        if(document.getElementById('number').checked) {
+            charPool += config.number;
+            password.push(config.number[Math.floor(Math.random() * config.number.length)]);
+        }
+        if(document.getElementById('symbol').checked) {
+            charPool += config.symbol;
+            password.push(config.symbol[Math.floor(Math.random() * config.symbol.length)]);
+        }
+
+        if(!charPool) return alert("Select at least one parameter");
+
+        // Fill the rest
+        for(let i = password.length; i < length; i++) {
+            password.push(charPool[Math.floor(Math.random() * charPool.length)]);
+        }
+
+        // Shuffle
+        const finalPass = password.sort(() => Math.random() - 0.5).join('');
+        document.getElementById('password-display').value = finalPass;
+        updateStrength(finalPass);
+    }
+
+    function updateStrength(p) {
+        const bar = document.getElementById('strength-bar');
+        const txt = document.getElementById('strength-text');
+        let score = 0;
+        if (p.length > 12) score += 40;
+        if (/[A-Z]/.test(p) && /[a-z]/.test(p)) score += 20;
+        if (/[0-9]/.test(p)) score += 20;
+        if (/[^A-Za-z0-9]/.test(p)) score += 20;
+
+        bar.style.width = score + "%";
+        if(score < 50) { bar.style.background = "#ef4444"; txt.innerText = "WEAK"; }
+        else if(score < 80) { bar.style.background = "#f59e0b"; txt.innerText = "MEDIUM"; }
+        else { bar.style.background = "#10b981"; txt.innerText = "ULTRA SECURE"; }
+    }
+
+    function copy() {
+        const pass = document.getElementById('password-display');
+        pass.select();
+        document.execCommand('copy');
+        // Visual feedback
+        const btn = event.target;
+        const original = btn.innerText;
+        btn.innerText = "✅";
+        setTimeout(() => btn.innerText = "📋", 1000);
+    }
+
+    function save() {
+        const name = document.getElementById('accName').value || "Unnamed Access";
+        const pass = document.getElementById('password-display').value;
+        if(!pass) return;
+
+        let vault = JSON.parse(localStorage.getItem('cyberVault') || '[]');
+        vault.push({ name, pass, id: Date.now() });
+        localStorage.setItem('cyberVault', JSON.stringify(vault));
+        renderVault();
+    }
+
+    function deletePass(id) {
+        let vault = JSON.parse(localStorage.getItem('cyberVault') || '[]');
+        vault = vault.filter(item => item.id !== id);
+        localStorage.setItem('cyberVault', JSON.stringify(vault));
+        renderVault();
+    }
+
+    function renderVault() {
+        const list = document.getElementById('vault-list');
+        const vault = JSON.parse(localStorage.getItem('cyberVault') || '[]');
+        list.innerHTML = vault.map(item => `
+            <div class="saved-item">
+                <span><strong>${item.name}</strong>: <code style="color:var(--primary)">${item.pass.substring(0,8)}...</code></span>
+                <button class="delete-btn" onclick="deletePass(${item.id})">✕</button>
+            </div>
+        `).join('');
+    }
+
+    window.onload = renderVault;
+</script>
+
+</body>
+</html>
